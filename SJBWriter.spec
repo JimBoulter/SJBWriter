@@ -12,7 +12,7 @@ datas = []
 binaries = []
 hiddenimports = []
 
-for package in ("flask", "waitress", "requests", "markdownify"):
+for package in ("flask", "waitress", "requests", "markdownify", "webview"):
     package_datas, package_binaries, package_hidden = collect_all(package)
     datas += package_datas
     binaries += package_binaries
@@ -24,17 +24,36 @@ datas += [
     (str(ROOT / "app" / "static"), "app/static"),
 ]
 
+def starter_files(source, destination):
+    """Collect starter content without hidden development artifacts."""
+    source = Path(source)
+
+    return [
+        (
+            str(file),
+            str(Path(destination) / file.relative_to(source).parent),
+        )
+        for file in sorted(source.rglob("*"))
+        if file.is_file()
+        and not any(
+            part.startswith(".")
+            for part in file.relative_to(source).parts
+        )
+    ]
+
 # Pristine starter content. These are installation sources only.
 # User-editable copies are created in the Books folder on first launch.
+
 datas += [
     (str(ROOT / "Global" / "state.json"), "Global"),
-    (str(ROOT / "Global" / "prompts"), "Global/prompts"),
-    (str(ROOT / "Global" / "system"), "Global/system"),
-    (
-        str(ROOT / "Projects" / "sample-project"),
-        "Projects/sample-project",
-    ),
 ]
+
+datas += starter_files(ROOT / "Global" / "prompts", "Global/prompts")
+datas += starter_files(ROOT / "Global" / "system", "Global/system")
+datas += starter_files(
+    ROOT / "Projects" / "sample-project",
+    "Projects/sample-project",
+)
 
 a = Analysis(
     [str(ROOT / "sjb_launcher.py")],
@@ -84,8 +103,10 @@ app = BUNDLE(
     name="SJB Writer.app",
     icon="SJBWriter.icns",
     bundle_identifier=None,
+    version="1.0.2",
     info_plist={
         "CFBundleName": "SJB Writer",
         "CFBundleDisplayName": "SJB Writer",
+        "CFBundleVersion": "1.0.2",
     },
 )

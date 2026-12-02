@@ -12,18 +12,39 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 FROZEN = getattr(sys, "frozen", False)
 
+def get_documents_dir():
+    """Return the user's Documents folder, respecting Windows redirection."""
+    if sys.platform == "win32":
+        import ctypes
+
+        buffer = ctypes.create_unicode_buffer(260)
+        result = ctypes.windll.shell32.SHGetFolderPathW(
+            None, 5, None, 0, buffer
+        )
+        if result == 0 and buffer.value:
+            return buffer.value
+
+    return os.path.join(os.path.expanduser("~"), "Documents")
+
 if FROZEN:
     # PyInstaller's bundled, read-only resources
     RESOURCE_ROOT = sys._MEIPASS
     APP_ROOT = os.path.abspath(os.path.dirname(sys.executable))
 
-    # Writable settings belong outside the app bundle
-    SUPPORT_DIR = os.path.join(
-        os.path.expanduser("~"),
-        "Library",
-        "Application Support",
-        "SJB Writer",
-    )
+    # Writable settings belong outside the application bundle
+    if sys.platform == "win32":
+        SUPPORT_DIR = os.path.join(
+            os.environ.get("LOCALAPPDATA")
+            or os.path.join(os.path.expanduser("~"), "AppData", "Local"),
+            "SJB Writer",
+        )
+    else:
+        SUPPORT_DIR = os.path.join(
+            os.path.expanduser("~"),
+            "Library",
+            "Application Support",
+            "SJB Writer",
+        )
     os.makedirs(SUPPORT_DIR, exist_ok=True)
 
     GLOBAL_DIR = SUPPORT_DIR
@@ -35,7 +56,7 @@ if FROZEN:
     )
 
     DEFAULT_DATA_ROOT = os.path.join(
-        os.path.expanduser("~"), "Documents", "SJB Writer"
+        get_documents_dir(), "SJB Writer"
     )
 else:
     # Preserve the existing source/development layout

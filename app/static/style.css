@@ -46,11 +46,11 @@ body {
   --chevron: var(--chevron-on-light);
 
   /* Accent: each accent class sets a light-mode and a dark-mode shade */
-  --accent-light: #2563eb;
-  --accent-dark: #60a5fa;
+  --accent-light: #2a7fd4;
+  --accent-dark: #6495c8;
   --accent: var(--accent-light);
   --accent-contrast: #ffffff;
-  --active: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  --active: color-mix(in srgb, var(--accent) 25%, var(--bg));
 }
 
 /* Dark mode; color-scheme also darkens native checkboxes and menus */
@@ -76,14 +76,14 @@ body.mode-dark {
 
   --accent: var(--accent-dark);
   --accent-contrast: #111317;
-  --active: color-mix(in srgb, var(--accent) 26%, var(--bg));
+  --active: color-mix(in srgb, var(--accent) 35%, var(--bg));
 }
 
 /* Accents */
-body.accent-blue    { --accent-light: #2563eb; --accent-dark: #60a5fa; }
+body.accent-blue    { --accent-light: #2a7fd4; --accent-dark: #6495c8; }
 body.accent-indigo  { --accent-light: #4f46e5; --accent-dark: #818cf8; }
 body.accent-teal    { --accent-light: #0d9488; --accent-dark: #2dd4bf; }
-body.accent-crimson { --accent-light: #dc2626; --accent-dark: #f87171; }
+body.accent-crimson { --accent-light: #990022; --accent-dark: #cc2244; }
 body.accent-amber   { --accent-light: #b45309; --accent-dark: #fbbf24; }
 body.accent-violet  { --accent-light: #7c3aed; --accent-dark: #a78bfa; }
 
@@ -985,7 +985,7 @@ input[type="radio"] {
 .section {
   overflow-y: auto;
   border-bottom: 1px solid var(--border);
-  background-color: var(--panel);
+  background-color: transparent;
   padding: 0;
   min-height: 60px;
   flex: 1 1 0;
@@ -1022,17 +1022,24 @@ input[type="radio"] {
 }
 
 
-/* Sidebar groups are divided by a line, not boxed */
+/* Sidebar groups: individually shaded panels */
 .section-group {
-  padding: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  margin-bottom: 10px;
+  padding: 6px;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
 .section-group + .section-group {
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
+  padding-top: 6px;
+}
+
+.section-group h3 {
+  background-color: color-mix(in srgb, var(--accent) 9%, var(--surface));
 }
 
 .section-group .section:last-child {

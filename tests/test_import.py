@@ -102,6 +102,8 @@ class Preview(ImportTestCase):
         ]
         before = sorted(os.listdir(self.path("Projects", "book", "writing")))
         data = self.upload("/import/preview", files).get_json()
+        print("PREVIEW RESPONSE:", data)
+        self.assertIn("root", data, f"Unexpected preview response: {data}")
         self.assertEqual(data["root"], "Book")
         self.assertEqual(data["suggestedProject"], "Book")
         self.assertEqual([i["title"] for i in data["items"]], ["Notes", "Chapter 2", "Chapter 10"],

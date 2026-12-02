@@ -19,10 +19,11 @@ class BooksFolder(AppTestCase):
 
     def test_picker(self):
         picked = mock.Mock(returncode=0, stdout=self.vault + "\n")
-        with mock.patch.object(self.app.subprocess, "run", return_value=picked):
-            self.assertEqual(self.json_post("/choose_data_folder"), {"path": self.vault, "hasBooks": False})
-        with mock.patch.object(self.app.subprocess, "run", return_value=mock.Mock(returncode=1, stdout="")):
-            self.assertEqual(self.json_post("/choose_data_folder"), {"cancelled": True})
+        with mock.patch.object(self.app.shutil, "which", return_value="osascript"):
+            with mock.patch.object(self.app.subprocess, "run", return_value=picked):
+                self.assertEqual(self.json_post("/choose_data_folder"), {"path": self.vault, "hasBooks": False})
+            with mock.patch.object(self.app.subprocess, "run", return_value=mock.Mock(returncode=1, stdout="")):
+                self.assertEqual(self.json_post("/choose_data_folder"), {"cancelled": True})
         with mock.patch.object(self.app.shutil, "which", return_value=None):
             self.assertEqual(self.json_post("/choose_data_folder"), {"error": "no-picker"})
 

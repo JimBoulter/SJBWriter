@@ -1,5 +1,5 @@
 ---
-title: "EPBM 6 - Chapter Editing Plan"
+title: "EPBM 6 - Chpt Edit Plan"
 ---
 
 Review the prose draft of the requested chapter and create a focused, actionable editing plan to improve its quality while preserving the author's intent, established voice, and story continuity.

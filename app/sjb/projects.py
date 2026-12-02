@@ -10,7 +10,7 @@ from sjb.library import (
     ensure_structure,
     free_name,
     load_app_state,
-    write_app_state,
+    edit_app_state,
 )
 from sjb.history import move_to_trash
 
@@ -108,20 +108,18 @@ def make_project(name, project_slug=None):
     )
 
     # Update app state
-    app_state = load_app_state()
+    with edit_app_state() as app_state:
 
-    app_state["current_project"] = project_slug
+        app_state["current_project"] = project_slug
 
-    recent = app_state.get("recent_projects", [])
+        recent = app_state.get("recent_projects", [])
 
-    if project_slug in recent:
-        recent.remove(project_slug)
+        if project_slug in recent:
+            recent.remove(project_slug)
 
-    recent.insert(0, project_slug)
+        recent.insert(0, project_slug)
 
-    app_state["recent_projects"] = recent[:5]
-
-    write_app_state(app_state)
+        app_state["recent_projects"] = recent[:5]
 
     return project_slug
 
@@ -161,21 +159,19 @@ def api_rename_project():
     save_json(meta_path, meta)
 
     # Update app state
-    app_state = load_app_state()
+    with edit_app_state() as app_state:
 
-    if app_state.get("current_project") == old_id:
-        app_state["current_project"] = new_slug
+        if app_state.get("current_project") == old_id:
+            app_state["current_project"] = new_slug
 
-    recent = app_state.get("recent_projects", [])
+        recent = app_state.get("recent_projects", [])
 
-    recent = [
-        new_slug if p == old_id else p
-        for p in recent
-    ]
+        recent = [
+            new_slug if p == old_id else p
+            for p in recent
+        ]
 
-    app_state["recent_projects"] = recent
-
-    write_app_state(app_state)
+        app_state["recent_projects"] = recent
 
     return jsonify({
         "status": "renamed",
@@ -202,61 +198,58 @@ def api_delete_project():
     if not os.path.exists(project_dir):
         return jsonify({"error": "Project not found"}), 404
 
-    app_state = load_app_state()
+    with edit_app_state() as app_state:
 
-    # Get all existing projects BEFORE deletion
-    all_projects = [
-        p for p in os.listdir(paths.PROJECTS_DIR)
-        if os.path.isdir(os.path.join(paths.PROJECTS_DIR, p))
-        and not p.startswith(".")
-    ]
+        # Get all existing projects BEFORE deletion
+        all_projects = [
+            p for p in os.listdir(paths.PROJECTS_DIR)
+            if os.path.isdir(os.path.join(paths.PROJECTS_DIR, p))
+            and not p.startswith(".")
+        ]
 
-    # Prevent deleting final project
-    if len(all_projects) <= 1:
-        return jsonify({
-            "error": "At least one project must exist"
-        }), 400
+        # Prevent deleting final project
+        if len(all_projects) <= 1:
+            return jsonify({
+                "error": "At least one project must exist"
+            }), 400
 
-    # Move the whole project to Projects/.trash instead of deleting it
-    move_to_trash(project_dir, os.path.join(paths.PROJECTS_DIR, ".trash"))
+        # Move the whole project to Projects/.trash instead of deleting it
+        move_to_trash(project_dir, os.path.join(paths.PROJECTS_DIR, ".trash"))
 
-    # Remove from recents
-    recent = app_state.get("recent_projects", [])
+        # Remove from recents
+        recent = app_state.get("recent_projects", [])
 
-    recent = [
-        p for p in recent
-        if p != project
-    ]
+        recent = [
+            p for p in recent
+            if p != project
+        ]
+        app_state["recent_projects"] = recent
 
-    app_state["recent_projects"] = recent
+        # Determine surviving project
+        remaining_projects = [
+            p for p in all_projects
+            if p != project
+        ]
 
-    # Determine surviving project
-    remaining_projects = [
-        p for p in all_projects
-        if p != project
-    ]
+        # Prefer most recent surviving project
+        new_current = None
 
-    # Prefer most recent surviving project
-    new_current = None
+        for p in recent:
+            if p in remaining_projects:
+                new_current = p
+                break
 
-    for p in recent:
-        if p in remaining_projects:
-            new_current = p
-            break
+        # Fallback alphabetical
+        if not new_current and remaining_projects:
+            new_current = sorted(remaining_projects)[0]
 
-    # Fallback alphabetical
-    if not new_current and remaining_projects:
-        new_current = sorted(remaining_projects)[0]
+        # Emergency fallback
+        if not new_current:
+            new_current = "default"
 
-    # Emergency fallback
-    if not new_current:
-        new_current = "default"
-
-    # Update current project
-    if app_state.get("current_project") == project:
-        app_state["current_project"] = new_current
-
-    write_app_state(app_state)
+        # Update current project
+        if app_state.get("current_project") == project:
+            app_state["current_project"] = new_current
 
     return jsonify({
         "status": "deleted",
@@ -278,20 +271,18 @@ def api_switch_project():
     if not os.path.exists(project_dir):
         return jsonify({"error": "Project not found"}), 404
 
-    app_state = load_app_state()
+    with edit_app_state() as app_state:
 
-    app_state["current_project"] = project
+        app_state["current_project"] = project
 
-    recent = app_state.get("recent_projects", [])
+        recent = app_state.get("recent_projects", [])
 
-    if project in recent:
-        recent.remove(project)
+        if project in recent:
+            recent.remove(project)
 
-    recent.insert(0, project)
+        recent.insert(0, project)
 
-    app_state["recent_projects"] = recent[:5]
-
-    write_app_state(app_state)
+        app_state["recent_projects"] = recent[:5]
 
     return jsonify({"status": "switched"})
 

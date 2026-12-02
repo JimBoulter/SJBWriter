@@ -22,6 +22,8 @@ workspace-agents/
 
 # Personal app settings (font, theme, recent projects); the app recreates it
 Global/app_state.json
+# Personal AI model selections; recreated by the app
+Global/modelList.json
 # Where the writer keeps their books (Settings → Books folder)
 data_folder.json
 .env
@@ -45,3 +47,11 @@ Global/openrouter_models.json
 # PyInstaller build output
 /build/
 /dist/
+/build-intel/
+/dist-intel/
+/build-windows/
+/dist-windows/
+
+# Release archives and icon development assets
+/*.zip
+/SJBWriter.iconset/

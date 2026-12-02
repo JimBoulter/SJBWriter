@@ -477,15 +477,19 @@ def build_plan(uploads):
     """uploads: [(relative path, bytes)]. Returns root, items, skipped, project title."""
     project_title = None
 
+    # Ignore hidden files and directories before detecting project exports.
+    uploads = [
+        (path, data) for path, data in uploads
+        if clean_parts(path)
+        and not any(p.startswith(".") for p in clean_parts(path))
+    ]
+
     json_uploads = [
         (path, data) for path, data in uploads
         if os.path.splitext(path)[1].lower() == ".json"
     ]
 
-    if json_uploads:
-        if len(uploads) != 1 or len(json_uploads) != 1:
-            raise ValueError("Import a RaptorWrite project export by itself.")
-
+    if len(uploads) == 1 and json_uploads:
         try:
             export = json.loads(json_uploads[0][1].decode("utf-8-sig"))
             project_title, uploads = raptor_uploads(export)

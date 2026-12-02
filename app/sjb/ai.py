@@ -120,7 +120,7 @@ def call_openrouter(request_parts, settings):
         with open(config_path, "r") as f:
             config = json.load(f)
 
-        return config.get("openrouter_api_key")
+        return (config.get("openrouter_api_key") or "").strip()
 
     api_key = get_api_key()
 

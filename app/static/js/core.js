@@ -73,7 +73,10 @@ let selected = {
 
 let state = {
   global: {},
-  project: {}
+  project: {},
+  app_state: {
+    preferences: {}
+  }
 };
 
 let projects = [];
@@ -184,19 +187,82 @@ function timeAgo(time) {
 // Waits for startup, so it does not flash while the last file reopens.
 let appReady = false;
 
-// Per-viewer sidebar preferences live in localStorage
+// Persistent application preferences
+let pendingPreferences = {};
+let preferenceSaveQueue = Promise.resolve();
+
 function readPref(key, fallback) {
-  try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
-  } catch (e) {
-    return fallback;
-  }
+  return state.app_state.preferences?.[key] ?? fallback;
 }
 
 function writePref(key, value) {
+  state.app_state.preferences ??= {};
+
+  const snapshot = JSON.parse(JSON.stringify(value));
+
+  state.app_state.preferences[key] = snapshot;
+  pendingPreferences[key] = snapshot;
+
+  preferenceSaveQueue = preferenceSaveQueue.then(async () => {
+    const changes = { ...pendingPreferences };
+
+    if (!Object.keys(changes).length) return;
+
+    try {
+      const response = await fetch("/save_app_state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preferences: changes }),
+        keepalive: true
+      });
+
+      if (!response.ok) throw new Error("Preference save failed");
+
+      for (const key of Object.keys(changes)) {
+        if (pendingPreferences[key] === changes[key]) {
+          delete pendingPreferences[key];
+        }
+      }
+    } catch (error) {
+      console.error("Failed saving preferences:", error);
+    }
+  });
+
+  return preferenceSaveQueue;
+}
+
+async function migrateLegacyPreferences() {
+  if (readPref("legacy_preferences_migrated", false)) return;
+
+  const preferences = state.app_state.preferences ??= {};
+
   try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (e) {}
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith("sjb_")) continue;
+
+      // Never overwrite an existing server-side preference.
+      if (Object.hasOwn(preferences, key)) continue;
+
+      try {
+        const value = JSON.parse(localStorage.getItem(key));
+
+        if (
+          key === "sjb_preview" ||
+          key === "sjb_sidebar_collapsed"
+        ) {
+          writePref(key, value === 1 || value === true);
+        } else {
+          writePref(key, value);
+        }
+      } catch (error) {
+        console.warn("Skipping legacy preference:", key);
+      }
+    }
+  } catch (error) {
+    console.warn("Legacy preferences unavailable:", error);
+  }
+
+  await writePref("legacy_preferences_migrated", true);
 }
 
 function formatShortDate(isoDate) {

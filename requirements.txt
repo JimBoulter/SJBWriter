@@ -1,3 +1,5 @@
 Flask>=3.0
 requests>=2.31
 markdownify>=1.2
+waitress==3.0.2
+pywebview==6.2.1

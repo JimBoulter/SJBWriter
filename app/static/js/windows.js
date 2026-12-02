@@ -200,7 +200,7 @@ async function loadDataFolder() {
 async function chooseDataFolder(button) {
   button.disabled = true;
   try {
-    // The server opens the Mac "Choose folder" window; elsewhere, type a path
+    // Open the native folder picker when available; otherwise, type a path
     let { data: pick } = await postJSON('/choose_data_folder', {});
     if (pick.cancelled) return;
     if (pick.error === "no-picker") {
@@ -238,8 +238,7 @@ async function switchDataFolder(body) {
     return;
   }
   await loadProjects();   // sets currentProject for the new place
-  loadSelections();
-  await loadAll();
+  await loadAll(true);
   await loadDataFolder();
   showToast(`Books folder: ${data.path}`, "info");
 }
@@ -354,10 +353,10 @@ async function openSettings() {
   savedModelName = settings.modelName;
   savedModelSource = settings.modelSource;
   loadSettingsIntoUI();
+  document.getElementById("settingsModal").classList.remove("hidden");
   await loadDataFolder();
   await loadApiKeyStatus();
   await fetchModels();
-  document.getElementById("settingsModal").classList.remove("hidden");
 }
 
 function closeSettings(restoreModel = false) {
@@ -383,11 +382,11 @@ async function saveSettings() {
   settings.modelSource =
     selectedModel?.source || "openrouter";
   settings.modelName = document.getElementById("modelName").value;
-  const apiKey = document.getElementById("apiKey").value;
-  localStorage.setItem("sjb_settings", JSON.stringify({
+  const apiKey = document.getElementById("apiKey").value.trim();
+  writePref("sjb_settings", {
     modelSource: settings.modelSource,
     modelName: settings.modelName
-  }));
+  });
   if (apiKey.trim().length >= MIN_API_KEY_LENGTH) {
     await fetch('/save_api_key', {
       method: 'POST',
@@ -413,10 +412,11 @@ async function saveSettings() {
 }
 
 function loadSettings() {
-  const saved = localStorage.getItem("sjb_settings");
+  const saved = readPref("sjb_settings", null);
+
   if (saved) {
-    settings = JSON.parse(saved);
-  updateActiveModelDisplay();
+    settings = saved;
+    updateActiveModelDisplay();
   }
 }
 

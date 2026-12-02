@@ -68,33 +68,41 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// SJB Writer application lifecycle.
-// Notify the launcher when this browser page opens or closes.
 
-window.addEventListener("pageshow", () => {
-  fetch("/lifecycle/open", {
-    method: "POST",
-    keepalive: true
-  }).catch(() => {});
-});
+function localizeShortcutLabels() {
+  const isMac = /Mac/i.test(navigator.platform);
+  if (isMac) return;
 
-window.addEventListener("pagehide", () => {
-  navigator.sendBeacon("/lifecycle/close");
-});
+  const translate = (value) => value
+    .replaceAll("⌘", "Ctrl+")
+    .replaceAll("⌥", "Alt+")
+    .replaceAll("⇧", "Shift+")
+    .replaceAll("↵", "Enter");
+
+  document.querySelectorAll("[data-tip], [aria-label]").forEach(el => {
+    for (const attr of ["data-tip", "aria-label"]) {
+      if (el.hasAttribute(attr)) {
+        el.setAttribute(attr, translate(el.getAttribute(attr)));
+      }
+    }
+  });
+
+  document.querySelectorAll(".empty-state-hint").forEach(el => {
+    el.textContent = translate(el.textContent);
+  });
+}
 
 window.onload = async () => {
+  localizeShortcutLabels();
+  await loadProjects();
+  await loadAll(true);
   loadSettings();
   await fetchModels();
-  await loadProjects();
-  loadSelections();
-  await loadAll();
   loadTheme();
   updateUndoButton();
 
-  try {
-    if (localStorage.getItem("sjb_preview") === "1") setPreview(true);
-    if (localStorage.getItem("sjb_sidebar_collapsed") === "1") setSidebarCollapsed(true);
-  } catch (e) {}
+  if (readPref("sjb_preview", false)) setPreview(true);
+  if (readPref("sjb_sidebar_collapsed", false)) setSidebarCollapsed(true);
 
   setAiPanelOpen(readPref("sjb_ai_panel_open", true));
   initPanelResize();

@@ -880,10 +880,7 @@ function renderModelDropdown() {
     if (!modelExists) {
       settings.modelName = "";
       settings.modelSource = "openrouter";
-      localStorage.setItem(
-        "sjb_settings",
-        JSON.stringify(settings)
-      );
+      writePref("sjb_settings", settings);
     }
   }
 
@@ -901,6 +898,11 @@ function setActiveModel(modelId) {
 
   settings.modelName = modelId;
   settings.modelSource = selectedModel?.source || "openrouter";
+
+  writePref("sjb_settings", {
+    modelName: settings.modelName,
+    modelSource: settings.modelSource
+  });
 
   updateActiveModelDisplay();
   updateTokenMeter();

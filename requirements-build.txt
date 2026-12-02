@@ -1,2 +1,2 @@
-waitress>=3.0
-pyinstaller>=6.0
+-r requirements.txt
+pyinstaller==6.22.3

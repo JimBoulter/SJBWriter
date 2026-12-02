@@ -42,7 +42,7 @@
         },
         {
           "filename": "epbm-6-chapter-editing-plan.md",
-          "title": "EPBM 6 - Chapter Editing Plan",
+          "title": "EPBM 6 - Chpt Edit Plan",
           "type": "file",
           "wordCount": 306
         },
@@ -96,5 +96,5 @@
     "project": "sample-project",
     "section": "background",
     "filename": "setup.md"
-  }
+}
 }

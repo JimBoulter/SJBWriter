@@ -182,48 +182,25 @@ const toMarkdownName = name =>
   typeof name === "string" && name.endsWith(".json") ? name.slice(0, -5) + ".md" : name;
 
 function loadSelections() {
-
   // ---------- GLOBAL ----------
-  const globalSaved =
-    localStorage.getItem("sjb_selected_global");
+  const globalSaved = readPref("sjb_selected_global", {});
 
-  if (globalSaved) {
-    try {
+  selected.system = new Set(
+    (globalSaved.system || []).map(toMarkdownName)
+  );
 
-      const data = JSON.parse(globalSaved);
-
-      selected.system = new Set((data.system || []).map(toMarkdownName));
-      selected.prompt = toMarkdownName(data.prompt) || null;
-
-    } catch (e) {
-      console.error("Failed loading global selections", e);
-    }
-  }
+  selected.prompt = null;
 
   // ---------- PROJECT ----------
-  const projectSaved =
-    localStorage.getItem(`sjb_selected_${currentProject}`);
+  const projectSaved = readPref(`sjb_selected_${currentProject}`, {});
 
-  if (projectSaved) {
-    try {
+  selected.background = new Set(
+    (projectSaved.background || []).map(toMarkdownName)
+  );
 
-      const data = JSON.parse(projectSaved);
-
-      selected.background =
-        new Set((data.background || []).map(toMarkdownName));
-
-      selected.writing =
-        new Set((data.writing || []).map(toMarkdownName));
-
-    } catch (e) {
-      console.error("Failed loading project selections", e);
-    }
-  } else {
-
-    // clean defaults
-    selected.background = new Set();
-    selected.writing = new Set();
-  }
+  selected.writing = new Set(
+    (projectSaved.writing || []).map(toMarkdownName)
+  );
 }
 
 function renderSection(
@@ -1411,10 +1388,7 @@ function toggleMenu(row, section, filename) {
 function setSidebarCollapsed(collapsed) {
   document.body.classList.toggle("sidebar-collapsed", collapsed);
   document.getElementById("sidebarToggle").setAttribute("aria-pressed", String(!collapsed));
-
-  try {
-    localStorage.setItem("sjb_sidebar_collapsed", collapsed ? "1" : "0");
-  } catch (e) {}
+  writePref("sjb_sidebar_collapsed", collapsed);
 }
 
 function toggleSidebar() {
@@ -1755,17 +1729,12 @@ async function duplicateFolderItem(section, folderId) {
 }
 
 function saveSelections() {
-
   // GLOBAL selections
   const globalData = {
-    system: Array.from(selected.system),
-    prompt: selected.prompt
+    system: Array.from(selected.system)
   };
 
-  localStorage.setItem(
-    "sjb_selected_global",
-    JSON.stringify(globalData)
-  );
+  writePref("sjb_selected_global", globalData);
 
   // PROJECT selections
   const projectData = {
@@ -1773,10 +1742,7 @@ function saveSelections() {
     writing: Array.from(selected.writing)
   };
 
-  localStorage.setItem(
-    `sjb_selected_${currentProject}`,
-    JSON.stringify(projectData)
-  );
+  writePref(`sjb_selected_${currentProject}`, projectData);
 
   updateAiSummary();
 }

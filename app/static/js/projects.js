@@ -42,11 +42,8 @@ function toggleProjectMenu(e) {
     if (data.status === "created") {
 
       currentProject = data.project;
-
-      loadSelections();
-
       await loadProjects();
-      await loadAll();
+      await loadAll(true);
 
     } else {
 
@@ -149,9 +146,7 @@ function toggleProjectMenu(e) {
 
       await loadProjects();
 
-      loadSelections();
-
-      await loadAll();
+      await loadAll(true);
 
     } else {
 
@@ -278,8 +273,7 @@ function toggleProjectDropdown(e) {
         if (data.status === "switched") {
           currentProject = project.id;
           await loadProjects();
-          loadSelections();
-          await loadAll();
+          await loadAll(true);
         } else {
           showToast(data.error || "Failed to switch project");
         }
@@ -355,13 +349,25 @@ function toggleProjectDropdown(e) {
 // ===================
 
 
-async function loadAll() {
+async function loadAll(restoreSelections = false) {
+  await preferenceSaveQueue;
   const res = await fetch('/load');
   const data = await res.json();
 
   state.global = data.global;
   state.project = data.project;
   state.app_state = data.app_state;
+  state.app_state.preferences ??= {};
+
+  Object.assign(
+    state.app_state.preferences,
+    pendingPreferences
+  );
+
+  if (restoreSelections) {
+    await migrateLegacyPreferences();
+    loadSelections();
+  }
   fileCache = {};
 
   // Restore global editor preferences
@@ -613,9 +619,7 @@ function createProjectRow(project) {
 
       await loadProjects();
 
-      loadSelections();
-
-      await loadAll();
+      await loadAll(true);
 
     } else {
 
@@ -917,9 +921,8 @@ async function runImport(button) {
     closeImport();
     if (data.project) {
       await loadProjects();   // the new project is now the open one
-      loadSelections();
     }
-    await loadAll();
+    await loadAll(Boolean(data.project));
     const where = data.section === "writing" ? "Writing" : "Background";
     showToast(`Imported ${data.documents} document${data.documents === 1 ? "" : "s"} into ${where}.`, "info");
   } finally {

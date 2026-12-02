@@ -3,6 +3,8 @@
 import os
 import shutil
 
+from threading import RLock
+from contextlib import contextmanager
 from sjb import paths
 from sjb.paths import APP_STATE, SAMPLE_PROJECT_STATE
 from sjb.storage import (
@@ -178,7 +180,9 @@ def sync_tree_with_disk(section, items):
 
 # ===================== APP STATE HELPERS =====================
 
-def load_app_state():
+APP_STATE_LOCK = RLock()
+
+def _load_app_state():
     default_project = "sample-project" if paths.FROZEN else "default"
 
     defaults = {
@@ -190,7 +194,8 @@ def load_app_state():
         "showSystemCounts": False,
         "showFolderTotals": True,
         "editor_font": "Georgia",
-        "editor_font_size": "16px"
+        "editor_font_size": "16px",
+        "preferences": {}
     }
 
     if not os.path.exists(APP_STATE):
@@ -212,8 +217,23 @@ def load_app_state():
     return state
 
 
+def load_app_state():
+    with APP_STATE_LOCK:
+        return _load_app_state()
+
+
 def write_app_state(state):
-    save_json(APP_STATE, state)
+    with APP_STATE_LOCK:
+        save_json(APP_STATE, state)
+
+
+@contextmanager
+def edit_app_state():
+    """Safely read, modify, and save application state."""
+    with APP_STATE_LOCK:
+        state = load_app_state()
+        yield state
+        write_app_state(state)
 
 
 def get_current_project():

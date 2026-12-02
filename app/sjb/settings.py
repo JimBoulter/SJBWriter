@@ -12,14 +12,22 @@ from sjb.paths import (
     saved_data_folder, set_data_root,
 )
 from sjb.storage import save_json
-from sjb.library import ensure_structure, load_app_state, write_app_state
+from sjb.library import ensure_structure, load_app_state, edit_app_state
 
 bp = Blueprint("settings", __name__)
+
+# Native folder picker supplied by the packaged application launcher.
+_native_folder_picker = None
+
+def set_native_folder_picker(picker):
+    global _native_folder_picker
+    _native_folder_picker = picker
+
 
 @bp.route('/save_api_key', methods=['POST'])
 def api_save_api_key():
     data = request.json
-    api_key = data.get("apiKey")
+    api_key = (data.get("apiKey") or "").strip()
 
     if not api_key:
         return jsonify({"error": "Missing API key"}), 400
@@ -64,8 +72,13 @@ def has_books(root):
 
 
 def inside(path, parent):
-    path, parent = os.path.realpath(path), os.path.realpath(parent)
-    return path == parent or path.startswith(parent + os.sep)
+    path = os.path.normcase(os.path.realpath(path))
+    parent = os.path.normcase(os.path.realpath(parent))
+
+    try:
+        return os.path.commonpath([path, parent]) == parent
+    except ValueError:
+        return False
 
 
 def copy_books(src_root, dest_root):
@@ -96,21 +109,46 @@ def api_data_folder():
 
 @bp.route('/choose_data_folder', methods=['POST'])
 def api_choose_data_folder():
-    """Open the Mac "Choose folder" window. A web page cannot see real paths,
-    so the server asks. Other systems get {"error": "no-picker"}; the page
-    then asks for a typed path."""
+    """Open a native folder picker when available.
+
+    Browser-based macOS development uses AppleScript.
+    Other environments fall back to manual path entry.
+    """
+    if _native_folder_picker is not None:
+        try:
+            selected = _native_folder_picker()
+        except Exception:
+            bp_logger = __import__("logging").getLogger(__name__)
+            bp_logger.exception("Native folder picker failed")
+            return jsonify({"error": "no-picker"})
+
+        if not selected:
+            return jsonify({"cancelled": True})
+
+        path = os.path.abspath(selected)
+        return jsonify({"path": path, "hasBooks": has_books(path)})
+
     if shutil.which("osascript") is None:
         return jsonify({"error": "no-picker"})
+
     script = [
         "-e", "activate",
         "-e", 'POSIX path of (choose folder with prompt "Choose the folder for your books")'
     ]
+
     try:
-        result = subprocess.run(["osascript", *script], capture_output=True, text=True, timeout=600)
+        result = subprocess.run(
+            ["osascript", *script],
+            capture_output=True,
+            text=True,
+            timeout=600,
+        )
     except subprocess.TimeoutExpired:
         return jsonify({"cancelled": True})
+
     if result.returncode != 0:
-        return jsonify({"cancelled": True})   # the writer clicked Cancel
+        return jsonify({"cancelled": True})
+
     path = os.path.abspath(result.stdout.strip())
     return jsonify({"path": path, "hasBooks": has_books(path)})
 
@@ -136,7 +174,7 @@ def api_set_data_folder():
             return jsonify({"error": "The app cannot write to that folder."}), 400
         if inside(target, paths.PROJECTS_DIR) or inside(target, paths.LIBRARY_DIR):
             return jsonify({"error": "Pick a folder outside your current books."}), 400
-        if os.path.realpath(target) == os.path.realpath(DEFAULT_DATA_ROOT):
+        if os.path.normcase(os.path.realpath(target)) == os.path.normcase(os.path.realpath(DEFAULT_DATA_ROOT)):
             target = None   # the default Books folder
 
     destination = target or DEFAULT_DATA_ROOT
@@ -157,27 +195,26 @@ def api_set_data_folder():
         os.remove(DATA_FOLDER_FILE)
     set_data_root(destination)
 
-    app_state = load_app_state()
-    existing_projects = sorted(
-        p for p in (os.listdir(paths.PROJECTS_DIR) if os.path.isdir(paths.PROJECTS_DIR) else [])
-        if not p.startswith(".") and os.path.isdir(os.path.join(paths.PROJECTS_DIR, p))
-    )
-
-    if paths.FROZEN and fresh_books:
-        # A new empty Books folder should open the bundled Sample Project.
-        app_state["current_project"] = "sample-project"
-        app_state["recent_projects"] = ["sample-project"]
-    elif existing_projects and app_state.get("current_project") not in existing_projects:
-        app_state["current_project"] = (
-            "sample-project" if "sample-project" in existing_projects
-            else existing_projects[0]
+    with edit_app_state() as app_state:
+        existing_projects = sorted(
+            p for p in (os.listdir(paths.PROJECTS_DIR) if os.path.isdir(paths.PROJECTS_DIR) else [])
+            if not p.startswith(".") and os.path.isdir(os.path.join(paths.PROJECTS_DIR, p))
         )
 
-    app_state["recent_projects"] = [
-        p for p in app_state.get("recent_projects", [])
-        if p in existing_projects or (paths.FROZEN and fresh_books and p == "sample-project")
-    ]
-    write_app_state(app_state)
+        if paths.FROZEN and fresh_books:
+            # A new empty Books folder should open the bundled Sample Project.
+            app_state["current_project"] = "sample-project"
+            app_state["recent_projects"] = ["sample-project"]
+        elif existing_projects and app_state.get("current_project") not in existing_projects:
+            app_state["current_project"] = (
+                "sample-project" if "sample-project" in existing_projects
+                else existing_projects[0]
+            )
+
+        app_state["recent_projects"] = [
+            p for p in app_state.get("recent_projects", [])
+            if p in existing_projects or (paths.FROZEN and fresh_books and p == "sample-project")
+        ]
 
     # Initialize the selected Books folder after choosing a valid project.
     ensure_structure()
@@ -187,13 +224,14 @@ def api_set_data_folder():
 
 @bp.route('/save_app_state', methods=['POST'])
 def api_save_app_state():
-
     data = request.json
 
-    state = load_app_state()
+    with edit_app_state() as state:
+        preferences = data.pop("preferences", None)
 
-    state.update(data)
+        if isinstance(preferences, dict):
+            state.setdefault("preferences", {}).update(preferences)
 
-    save_json(APP_STATE, state)
+        state.update(data)
 
     return jsonify({"status": "saved"})

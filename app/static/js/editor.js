@@ -321,9 +321,7 @@ function setPreview(on) {
     btn.disabled = on;
   });
 
-  try {
-    localStorage.setItem("sjb_preview", on ? "1" : "0");
-  } catch (e) {}
+  writePref("sjb_preview", on);
 
   if (!on) editor.focus();
 }
@@ -565,18 +563,6 @@ editor.addEventListener("input", () => {
   }, 30000);
 });
 
-editor.addEventListener("paste", function (e) {
-    e.preventDefault();
-
-    const text =
-        (e.clipboardData || window.clipboardData).getData("text/plain");
-
-    insertAtCursor(text);
-
-    isDirty = true;
-    updateTokenMeter();
-    updateWordCount();
-});
 
 titleInput.addEventListener("input", () => {
   isDirty = true;
